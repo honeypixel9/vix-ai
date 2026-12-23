@@ -43,7 +43,7 @@ footer{border-radius:999px;box-shadow:0 8px 24px #5b45d626}#b{border-radius:999p
 :root[data-skin=ghiaccio]{--bg:#07141f;--card:#0f2536;--line:#1f4a68;--ac:#1668a8;--hi:#7fe3ff}
 </style></head><body>
 <header><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><polygon points="10,4 30,4 39,20 30,36 10,36 1,20" fill="#7f77dd"/><circle cx="20" cy="20" r="8" fill="#5dcaa5"/></svg><div>VIX<small>Il tuo assistente personale</small></div><button id="n">Nuova chat</button></header>
-<div id="themes" role="group" aria-label="Tema"><button data-s="">Classico</button><button data-s="neon">Neon</button><button data-s="plasma">Plasma</button><button data-s="ghiaccio">Ghiaccio</button></div>
+<div id="wallet" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:10px"><b id="tokens"></b><button id="invite">🎁 Invita amico</button><input id="refcode" aria-label="Codice amico" placeholder="Codice amico" style="max-width:150px;border:1px solid var(--line);border-radius:999px;padding:8px"><button id="redeem">Usa codice</button></div><div id="themes" role="group" aria-label="Tema"><button data-s="">Classico</button><button data-s="neon">Neon</button><button data-s="plasma">Plasma</button><button data-s="ghiaccio">Ghiaccio</button></div>
 <div id="log" aria-live="polite"><div id="hero"><svg class="bot" viewBox="0 0 120 120" aria-hidden="true"><polygon points="32,18 88,18 114,62 88,106 32,106 6,62" fill="#7f6cf0"/><circle cx="60" cy="62" r="26" fill="#1c1740"/><circle class="eye" cx="60" cy="62" r="15" fill="#35d0b0"/><circle cx="66" cy="56" r="5" fill="#fff"/></svg><h1>Ciao, sono VIX</h1><p>Di cosa hai bisogno oggi?</p></div></div>
 <div id="tips"><button>Organizza la mia giornata</button><button>Scrivi un’email formale</button><button>Spiegami un concetto</button></div>
 <footer><button id="call" aria-label="Chiamata vocale">🎙️ Chiama</button><input id="q" aria-label="Messaggio" placeholder="Scrivi un messaggio"><button id="b">Invia</button></footer>
@@ -53,11 +53,11 @@ const log=document.getElementById('log'),q=document.getElementById('q'),b=docume
 const WORKER_URL='https://vix-ai.andreprosus291.workers.dev';
 function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight;return d}
 async function send(){
-const t=q.value.trim();if(!t||b.disabled)return;q.value='';b.disabled=n.disabled=true;tips.hidden=true;add(t,'u');const out=add('Sto pensando…','');
+const t=q.value.trim();if(!t||b.disabled||!canUse())return;q.value='';b.disabled=n.disabled=true;tips.hidden=true;add(t,'u');const out=add('Sto pensando…','');
 try{h.push({role:'user',content:t});
 const res=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:h.slice(-11)})});
 const data=await res.json();if(!res.ok)throw new Error(data.error);
-out.textContent=data.text;h.push({role:'assistant',content:data.text});log.scrollTop=log.scrollHeight}
+out.textContent=data.text;spend(data.usage);h.push({role:'assistant',content:data.text});log.scrollTop=log.scrollHeight}
 catch(e){out.textContent='Errore: '+e.message;h.pop()}
 finally{b.disabled=n.disabled=false}}
 const n=document.getElementById('n'),tips=document.getElementById('tips'),first=log.innerHTML;
@@ -73,7 +73,7 @@ async function sendSegment(){const mime=rec.mimeType||'audio/webm';rec=null;if(!
 const out=add('Ti ascolto…','');tips.hidden=true;
 try{const fd=new FormData();fd.append('audio',new Blob(chunks,{type:mime}),'voce.webm');fd.append('messages',JSON.stringify(h.slice(-10)));
 const res=await fetch(WORKER_URL,{method:'POST',body:fd});const data=await res.json();if(!res.ok)throw new Error(data.error);
-if(data.heard)add(data.heard,'u');out.textContent=data.text;h.push({role:'user',content:data.heard},{role:'assistant',content:data.text});
+if(data.heard)add(data.heard,'u');out.textContent=data.text;spend(data.usage);h.push({role:'user',content:data.heard},{role:'assistant',content:data.text});
 if(inCall){startSegment();await speak(data.text)}}
 catch(e){out.textContent='Errore: '+e.message;if(inCall)startSegment()}}
 function watch(){if(!inCall)return;const l=level(),now=Date.now();
@@ -83,11 +83,22 @@ else if(rec&&heardVoice&&!speaking){if(!silenceSince)silenceSince=now;else if(no
 if(rec&&!heardVoice&&now-segmentStart>15000)rec.stop();
 raf=requestAnimationFrame(watch)}
 call.onclick=async()=>{try{
+if(!inCall&&!canUse())return;
 if(inCall){inCall=false;speechSynthesis.cancel();if(raf)cancelAnimationFrame(raf);if(rec&&rec.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop());call.textContent='🎙️ Chiama';add('Chiamata finita','');return}
 stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
 audioCtx=new AudioContext();analyser=audioCtx.createAnalyser();analyser.fftSize=2048;audioCtx.createMediaStreamSource(stream).connect(analyser);
 inCall=true;call.textContent='📞 In chiamata · Stop';add('Chiamata iniziata. Parla pure in italiano, ti ascolto sempre 🎙️','');startSegment();watch();await speak('Ciao Andrea, sono VIX. Ti ascolto.');
 }catch(e){add('Microfono non consentito','')}};
+let balance=+localStorage.getItem('vix-tokens');if(!balance){balance=1000000000;localStorage.setItem('vix-tokens',balance)}
+let myCode=localStorage.getItem('vix-code');if(!myCode){myCode='VIX-'+Math.random().toString(36).slice(2,8).toUpperCase();localStorage.setItem('vix-code',myCode)}
+const tokensEl=document.getElementById('tokens');
+function showTokens(){tokensEl.textContent='🪙 '+balance.toLocaleString('it-IT')+' token · Codice: '+myCode}showTokens();
+function spend(n){balance=Math.max(0,balance-(n||100));localStorage.setItem('vix-tokens',balance);if(balance===0&&!localStorage.getItem('vix-reset'))localStorage.setItem('vix-reset',Date.now()+86400000);showTokens()}
+function canUse(){const reset=+localStorage.getItem('vix-reset');if(reset&&Date.now()>=reset){balance=1000000000;localStorage.setItem('vix-tokens',balance);localStorage.removeItem('vix-reset');showTokens();add('Token ricaricati: 1.000.000.000 🎁','');return true}if(balance>0)return true;if(!reset)localStorage.setItem('vix-reset',Date.now()+86400000);const when=new Date(+localStorage.getItem('vix-reset')).toLocaleString('it-IT');add('Token finiti. Devi aspettare un giorno: ricarica il '+when+' ⏳','');return false}
+function claim(code){code=(code||'').trim().toUpperCase();if(!code||code===myCode)return false;const used=JSON.parse(localStorage.getItem('vix-used-codes')||'[]');if(used.includes(code))return false;used.push(code);localStorage.setItem('vix-used-codes',JSON.stringify(used));balance+=1000000000;localStorage.setItem('vix-tokens',balance);showTokens();add('Codice accettato: +1.000.000.000 token 🎁','');return true}
+document.getElementById('invite').onclick=async()=>{const link=location.origin+location.pathname+'?ref='+myCode;try{await navigator.share({title:'VIX',text:'Prova VIX, la mia AI! Codice amico: '+myCode,url:link})}catch(e){await navigator.clipboard.writeText(link);add('Link invito copiato: '+link,'')}};
+document.getElementById('redeem').onclick=()=>{if(!claim(document.getElementById('refcode').value))add('Codice già usato o non valido','')};
+const ref=new URLSearchParams(location.search).get('ref');if(ref)claim(ref);
 const themes=document.getElementById('themes');
 function skin(v){const r=document.documentElement;v?r.dataset.skin=v:delete r.dataset.skin;
 for(const x of themes.children)x.setAttribute('aria-pressed',x.dataset.s===v);try{localStorage.setItem('vix-skin',v)}catch(e){}}
