@@ -59,8 +59,18 @@ button:hover{border-color:#ff2a2a!important;box-shadow:0 0 20px #e5091455}
 .u{background:linear-gradient(135deg,#e50914,#650008)!important;border:1px solid #ff5555}
 footer{background:#0a0a0ee6;border:1px solid #e5091466;box-shadow:0 0 30px #e5091433}
 #tokens{color:#ffdddd;text-shadow:0 0 12px #e50914}
+
+#bodyVix{position:fixed;inset:70px 0 90px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0;opacity:.34}
+#bodyVix svg{height:100%;max-height:720px;filter:drop-shadow(0 0 26px #e50914)}
+header,#auth,#wallet,#themes,#browserPanel,#log,#tips,footer{position:relative;z-index:1}
+.armL,.armR,.head{transform-box:fill-box;transform-origin:top center}
+#bodyVix.talking .armL{animation:gestL .55s ease-in-out infinite alternate}
+#bodyVix.talking .armR{animation:gestR .55s ease-in-out infinite alternate-reverse}
+#bodyVix.talking .head{animation:nod .7s ease-in-out infinite alternate}
+#bodyVix.writing .armL,#bodyVix.writing .armR{animation:type .28s ease-in-out infinite alternate}
+@keyframes gestL{to{transform:rotate(24deg)}}@keyframes gestR{to{transform:rotate(-24deg)}}@keyframes nod{to{transform:translateY(5px) rotate(2deg)}}@keyframes type{to{transform:translateY(8px) rotate(4deg)}}
 </style></head><body>
-<header><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><polygon points="10,4 30,4 39,20 30,36 10,36 1,20" fill="#7f77dd"/><circle cx="20" cy="20" r="8" fill="#5dcaa5"/></svg><div>VIX<small>Il tuo assistente personale</small></div><button id="n">Nuova chat</button></header>
+<div id="bodyVix" aria-hidden="true"><svg viewBox="0 0 300 560"><g class="head"><polygon points="105,35 195,35 225,105 195,170 105,170 75,105" fill="#160408" stroke="#ff2a2a" stroke-width="4"/><circle cx="150" cy="105" r="34" fill="#050507" stroke="#ff2a2a"/><circle cx="150" cy="105" r="16" fill="#ff2a2a"/></g><polygon points="105,180 195,180 220,360 180,360 165,520 135,520 120,360 80,360" fill="#101014" stroke="#e50914" stroke-width="4"/><circle cx="150" cy="255" r="24" fill="#e50914"/><g class="armL"><path d="M105 205 L35 330 L55 345 L120 245Z" fill="#101014" stroke="#ff2a2a" stroke-width="4"/><circle cx="45" cy="345" r="16" fill="#e50914"/></g><g class="armR"><path d="M195 205 L265 330 L245 345 L180 245Z" fill="#101014" stroke="#ff2a2a" stroke-width="4"/><circle cx="255" cy="345" r="16" fill="#e50914"/></g><path d="M125 520 L105 550 M175 520 L195 550" stroke="#ff2a2a" stroke-width="14" stroke-linecap="round"/></svg></div><header><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><polygon points="10,4 30,4 39,20 30,36 10,36 1,20" fill="#7f77dd"/><circle cx="20" cy="20" r="8" fill="#5dcaa5"/></svg><div>VIX<small>Il tuo assistente personale</small></div><button id="n">Nuova chat</button></header>
 <div id="auth" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:10px"><input id="email" type="email" placeholder="Email" style="border:1px solid var(--line);border-radius:999px;padding:8px"><input id="pass" type="password" placeholder="Password" style="border:1px solid var(--line);border-radius:999px;padding:8px"><button id="register">Registrati</button><button id="login">Accedi</button><button id="logout" hidden>Esci</button><b id="who"></b></div><div id="wallet" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:10px"><b id="tokens"></b><button id="invite">🎁 Invita amico</button><input id="refcode" aria-label="Codice amico" placeholder="Codice amico" style="max-width:150px;border:1px solid var(--line);border-radius:999px;padding:8px"><button id="redeem">Usa codice</button></div><div id="themes" role="group" aria-label="Tema"><button data-s="">Classico</button><button data-s="neon">Neon</button><button data-s="plasma">Plasma</button><button data-s="ghiaccio">Ghiaccio</button></div>
 <section id="browserPanel" hidden style="margin:12px;border:1px solid #e5091466;border-radius:18px;overflow:hidden;background:#0a0a0e">
 <div style="display:flex;gap:8px;padding:10px;align-items:center"><b>🌐 Browser VIX</b><input id="browserUrl" placeholder="youtube.com" style="flex:1;min-width:0;border-radius:999px;padding:8px"><button id="browserGo">Apri</button><button id="browserClose">Chiudi</button></div>
@@ -76,20 +86,20 @@ const log=document.getElementById('log'),q=document.getElementById('q'),b=docume
 const WORKER_URL='https://vix-ai.andreprosus291.workers.dev';
 function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight;return d}
 async function send(){
-const t=q.value.trim();if(!t||b.disabled||!canUse())return;q.value='';b.disabled=n.disabled=true;tips.hidden=true;add(t,'u');const out=add('Sto pensando…','');
+const t=q.value.trim();if(!t||b.disabled||!canUse())return;q.value='';b.disabled=n.disabled=true;tips.hidden=true;add(t,'u');const out=add('Sto pensando…','');document.getElementById('bodyVix').classList.add('writing');
 try{h.push({role:'user',content:t});
 const res=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:h.slice(-11)})});
 const data=await res.json();if(!res.ok)throw new Error(data.error);
 out.textContent=data.text;spend(data.usage);h.push({role:'assistant',content:data.text});log.scrollTop=log.scrollHeight}
 catch(e){out.textContent='Errore: '+e.message;h.pop()}
-finally{b.disabled=n.disabled=false}}
+finally{b.disabled=n.disabled=false;document.getElementById('bodyVix').classList.remove('writing')}}
 const n=document.getElementById('n'),tips=document.getElementById('tips'),first=log.innerHTML;
 n.onclick=()=>{h.length=0;log.innerHTML=first;tips.hidden=false;tips.style.display=''};
 tips.onclick=e=>{if(e.target.tagName==='BUTTON'){q.value=e.target.textContent;send()}};
 b.onclick=send;q.onkeydown=e=>{if(e.key==='Enter')send()};
 
 const call=document.getElementById('call');let inCall=false,stream=null,rec=null,chunks=[],audioCtx=null,analyser=null,raf=null,speaking=false,heardVoice=false,silenceSince=0,segmentStart=0;
-function speak(t){return new Promise(done=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('it'));if(v)u.voice=v;speaking=true;u.onend=u.onerror=()=>{speaking=false;done()};speechSynthesis.speak(u)})}
+function speak(t){return new Promise(done=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('it'));if(v)u.voice=v;speaking=true;document.getElementById('bodyVix').classList.add('talking');u.onend=u.onerror=()=>{speaking=false;document.getElementById('bodyVix').classList.remove('talking');done()};speechSynthesis.speak(u)})}
 function level(){const a=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(a);let sum=0;for(const x of a){const d=(x-128)/128;sum+=d*d}return Math.sqrt(sum/a.length)}
 function startSegment(){if(!inCall||rec)return;chunks=[];heardVoice=false;silenceSince=0;segmentStart=Date.now();rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=sendSegment;rec.start()}
 async function sendSegment(){const mime=rec.mimeType||'audio/webm';rec=null;if(!inCall||!heardVoice){if(inCall)startSegment();return}
