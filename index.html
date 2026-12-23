@@ -46,7 +46,7 @@ footer{border-radius:999px;box-shadow:0 8px 24px #5b45d626}#b{border-radius:999p
 <div id="themes" role="group" aria-label="Tema"><button data-s="">Classico</button><button data-s="neon">Neon</button><button data-s="plasma">Plasma</button><button data-s="ghiaccio">Ghiaccio</button></div>
 <div id="log" aria-live="polite"><div id="hero"><svg class="bot" viewBox="0 0 120 120" aria-hidden="true"><polygon points="32,18 88,18 114,62 88,106 32,106 6,62" fill="#7f6cf0"/><circle cx="60" cy="62" r="26" fill="#1c1740"/><circle class="eye" cx="60" cy="62" r="15" fill="#35d0b0"/><circle cx="66" cy="56" r="5" fill="#fff"/></svg><h1>Ciao, sono VIX</h1><p>Di cosa hai bisogno oggi?</p></div></div>
 <div id="tips"><button>Organizza la mia giornata</button><button>Scrivi un’email formale</button><button>Spiegami un concetto</button></div>
-<footer><input id="q" aria-label="Messaggio" placeholder="Scrivi un messaggio"><button id="b">Invia</button></footer>
+<footer><button id="call" aria-label="Chiamata vocale">🎙️ Chiama</button><input id="q" aria-label="Messaggio" placeholder="Scrivi un messaggio"><button id="b">Invia</button></footer>
 <script>
 const log=document.getElementById('log'),q=document.getElementById('q'),b=document.getElementById('b'),h=[];
 // Incolla qui l'indirizzo del tuo Worker
@@ -65,6 +65,19 @@ n.onclick=()=>{h.length=0;log.innerHTML=first;tips.hidden=false;tips.style.displ
 tips.onclick=e=>{if(e.target.tagName==='BUTTON'){q.value=e.target.textContent;send()}};
 b.onclick=send;q.onkeydown=e=>{if(e.key==='Enter')send()};
 
+const call=document.getElementById('call');let rec=null,chunks=[];
+function speak(t){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('it'));if(v)u.voice=v;speechSynthesis.speak(u)}
+call.onclick=async()=>{try{
+if(rec&&rec.state==='recording'){rec.stop();return}
+const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(stream);
+rec.ondataavailable=e=>chunks.push(e.data);
+rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());call.textContent='🎙️ Chiama';const out=add('Ti ascolto…','');tips.hidden=true;
+try{const fd=new FormData();fd.append('audio',new Blob(chunks,{type:rec.mimeType||'audio/webm'}),'voce.webm');fd.append('messages',JSON.stringify(h.slice(-10)));
+const res=await fetch(WORKER_URL,{method:'POST',body:fd});const data=await res.json();if(!res.ok)throw new Error(data.error);
+if(data.heard)add(data.heard,'u');out.textContent=data.text;h.push({role:'user',content:data.heard},{role:'assistant',content:data.text});speak(data.text)}
+catch(e){out.textContent='Errore: '+e.message}};
+rec.start();call.textContent='⏹️ Stop';add('Parla pure, ti ascolto in italiano 🎙️','');
+}catch(e){add('Microfono non consentito','')}};
 const themes=document.getElementById('themes');
 function skin(v){const r=document.documentElement;v?r.dataset.skin=v:delete r.dataset.skin;
 for(const x of themes.children)x.setAttribute('aria-pressed',x.dataset.s===v);try{localStorage.setItem('vix-skin',v)}catch(e){}}
